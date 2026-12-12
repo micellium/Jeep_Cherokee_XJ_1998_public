@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jeep Cherokee XJ 1998 — Configurador 3D Showroom &amp; Inspeção</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #11141b;
+      color: #eef1f5;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+    #canvas-container { width: 100%; height: 100%; position: relative; cursor: grab; }
+    #canvas-container:active { cursor: grabbing; }
+    #canvas-container.xray-cursor { cursor: crosshair; }
+
+    #drop-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(16, 24, 38, 0.82);
+      border: 3px dashed #4ade80;
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: 700;
+      color: #4ade80;
+      pointer-events: none;
+    }
+    #drop-overlay.active { display: flex; }
+
+    #hud-top {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      background: rgba(16, 20, 28, 0.86);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 12px 16px;
+      z-index: 10;
+      max-width: 400px;
+    }
+    #hud-top h1 { font-size: 15px; font-weight: 700; color: #ffffff; }
+    #hud-top p { font-size: 11.5px; color: #94a3b8; margin-top: 3px; }
+    .cam-row { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+    .cam-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+      padding: 5px 9px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .cam-btn:hover { background: rgba(255, 255, 255, 0.2); }
+    .cam-btn.active { background: #1e4d2b; border-color: #4ade80; color: #fff; }
+    .cam-btn.highlight { background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.55); color: #bae6fd; }
+    .hint { font-size: 10.5px; color: #94a3b8; margin-top: 8px; line-height: 1.35; }
+
+    #control-panel {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 326px;
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
+      background: rgba(16, 20, 28, 0.90);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 14px 16px;
+      z-index: 10;
+    }
+    #control-panel::-webkit-scrollbar { width: 6px; }
+    #control-panel::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 3px; }
+    #control-panel h2 {
+      font-size: 12.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: #94a3b8;
+      margin-bottom: 10px;
+    }
+    .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+    .preset-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; margin-bottom: 8px; }
+    .preset-btn {
+      background: #1b4328;
+      border: 1px solid rgba(255,255,255,0.12);
+      color: #fff;
+      padding: 6px 8px;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: filter 0.15s, background 0.15s;
+    }
+    .preset-btn.secondary { background: #2d3748; }
+    .preset-btn.lights-on { background: #ca8a04; color: #111; }
+    .preset-btn.active-cyan { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    .preset-btn.active-purple { background: #6d28d9; border-color: #a78bfa; color: #fff; }
+    .preset-btn.active-green { background: #15803d; border-color: #4ade80; color: #fff; }
+    .preset-btn:hover { filter: brightness(1.18); }
+
+    .section-title {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #94a3b8;
+      margin: 10px 0 6px;
+      border-top: 1px solid rgba(255,255,255,0.09);
+      padding-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .section-badge {
+      font-size: 9.5px;
+      padding: 2px 6px;
+      border-radius: 99px;
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      font-weight: 700;
+    }
+    .color-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+    .swatch {
+      width: 24px; height: 24px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.28);
+      cursor: pointer; transition: transform 0.15s;
+    }
+    .swatch:hover { transform: scale(1.12); border-color: #fff; }
+    .slider-group { margin-bottom: 7px; }
+    .slider-label { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 2px; color: #cbd5e1; }
+    .slider-val { font-variant-numeric: tabular-nums; color: #4ade80; font-weight: 600; }
+    input[type="range"] { width: 100%; accent-color: #22c55e; cursor: pointer; }
+    input[type="range"].cyan-range { accent-color: #38bdf8; }
+    input[type="range"].purple-range { accent-color: #a78bfa; }
+
+    .xray-status {
+      font-size: 11px;
+      background: rgba(109, 40, 217, 0.16);
+      border: 1px solid rgba(167, 139, 250, 0.35);
+      border-radius: 7px;
+      padding: 6px 8px;
+      color: #ddd6fe;
+      margin-bottom: 7px;
+      line-height: 1.3;
+    }
+    .xray-search {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 6px;
+      color: #f1f5f9;
+      font-size: 11px;
+      padding: 6px 8px;
+      margin-bottom: 6px;
+      outline: none;
+    }
+    .xray-search:focus { border-color: #a78bfa; }
+    .parts-list {
+      max-height: 132px;
+      overflow-y: auto;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 6px;
+      background: rgba(10, 14, 22, 0.65);
+      margin-bottom: 6px;
+    }
+    .parts-list::-webkit-scrollbar { width: 5px; }
+    .parts-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+    .part-item {
+      padding: 5px 8px;
+      font-size: 10.5px;
+      color: #cbd5e1;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    }
+    .part-item:hover { background: rgba(167, 139, 250, 0.18); color: #fff; }
+    .part-item.selected { background: rgba(109, 40, 217, 0.52); color: #fff; font-weight: 600; }
+    .part-count { font-size: 9.5px; color: #94a3b8; margin-left: 6px; flex-shrink: 0; }
+
+    .quick-row { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 7px; }
+    .quick-chip {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 4px 7px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .quick-chip:hover { background: rgba(167, 139, 250, 0.25); border-color: #a78bfa; }
+
+    #status-bar { margin-top: 10px; font-size: 11px; color: #94a3b8; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 8px; }
+    #file-fallback { display: none; margin-top: 8px; }
+    #file-fallback label { display: inline-block; background: #2563eb; color: #fff; padding: 6px 10px; border-radius: 6px; font-size: 11px; cursor: pointer; }
+    #file-input { display: none; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="drop-overlay">Solte o arquivo cherokee_98.glb aqui para carregar</div>
+
+  <div id="hud-top">
+    <h1>Jeep Cherokee XJ 1998 &bull; CSB5F31</h1>
+    <p>Moss Green Metallic &bull; 4.25m &times; 1.76m &times; 1.63m &bull; 4x4</p>
+    <div class="cam-row">
+      <button class="cam-btn" onclick="setCameraPreset('front34')">3/4 Frente</button>
+      <button class="cam-btn" onclick="setCameraPreset('rear34')">3/4 Traseira</button>
+      <button class="cam-btn" onclick="setCameraPreset('side')">Lateral</button>
+      <button class="cam-btn highlight" onclick="setCameraPreset('dashboard')">Painel (P25)</button>
+      <button class="cam-btn" onclick="setCameraPreset('interior')">Interior</button>
+      <button class="cam-btn" onclick="setCameraPreset('top')">Topo</button>
+    </div>
+    <div class="hint" id="hud-hint">
+      Dica: clique em portas/capô/porta-malas para abrir, ou ative <b>Raio-X</b> para clicar em qualquer peça e isolá-la. Arraste um <code>.glb</code> na tela se necessário.
+    </div>
+  </div>
+
+  <div id="control-panel">
+    <h2>Showroom &amp; Inspeção 3D</h2>
+    <div class="preset-grid">
+      <button class="preset-btn" onclick="applyPreset('open_all')">Abrir Tudo</button>
+      <button class="preset-btn secondary" onclick="applyPreset('close_all')">Tudo Fechado</button>
+      <button class="preset-btn secondary" onclick="applyPreset('windows_down')">Abaixar Vidros</button>
+      <button class="preset-btn secondary" id="btn-lights" onclick="toggleLights()">Faróis: OFF</button>
+    </div>
+
+    <div class="section-title">
+      <span>Ferramenta de Corte (Seção)</span>
+      <span class="section-badge" id="clip-badge">OFF</span>
+    </div>
+    <div class="preset-grid">
+      <button class="preset-btn secondary" id="btn-clip-toggle" onclick="toggleClipping()">Corte: OFF</button>
+      <button class="preset-btn secondary" id="btn-clip-flip" onclick="flipClipping()">Inverter Lado</button>
+    </div>
+    <div class="preset-grid-3">
+      <button class="preset-btn active-cyan" id="btn-axis-x" onclick="setClipAxis('x')">Eixo X</button>
+      <button class="preset-btn secondary" id="btn-axis-y" onclick="setClipAxis('y')">Eixo Y</button>
+      <button class="preset-btn secondary" id="btn-axis-z" onclick="setClipAxis('z')">Eixo Z</button>
+    </div>
+    <div class="slider-group">
+      <div class="slider-label"><span>Posição do Plano</span><span class="slider-val" id="val-clip-pos">0.00 m</span></div>
+      <input type="range" class="cyan-range" id="sld-clip-pos" min="-0.95" max="0.95" value="0.00" step="0.01" />
+    </div>
+    <div class="preset-grid">
+      <button class="preset-btn secondary" id="btn-clip-guide" onclick="toggleClipGuide()">Guia: ON</button>
+      <button class="preset-btn secondary" onclick="resetClipping()">Reset Corte</button>
+    </div>
+
+    <div class="section-title">
+      <span>Modo Raio-X (Posicionamento)</span>
+      <span class="section-badge" id="xray-badge">OFF</span>
+    </div>
+    <div class="preset-grid">
+      <button class="preset-btn secondary" id="btn-xray-toggle" onclick="toggleXRay()">Raio-X: OFF</button>
+      <button class="preset-btn secondary" onclick="clearXRaySelection()">Limpar Seleção</button>
+    </div>
+    <div class="slider-group">
+      <div class="slider-label"><span>Opacidade do Resto</span><span class="slider-val" id="val-xray-op">14%</span></div>
+      <input type="range" class="purple-range" id="sld-xray-op" min="4" max="45" value="14" step="1" />
+    </div>
+    <div class="xray-status" id="xray-status">
+      Ative o Raio-X e clique em uma peça no 3D ou selecione abaixo para ver seu posicionamento.
+    </div>
+    <div class="quick-row">
+      <button class="quick-chip" onclick="selectXRayGroup('group:P25_ALL')">Painel (P25)</button>
+      <button class="quick-chip" onclick="selectXRayGroup('group:P25_CLUSTER')">Cluster 6-Gauge</button>
+      <button class="quick-chip" onclick="selectXRayGroup('group:P25_CENTER')">Moldura Central</button>
+      <button class="quick-chip" onclick="selectXRayGroup('group:P06_HOOD')">Capô (P06)</button>
+    </div>
+    <input type="text" class="xray-search" id="xray-search" placeholder="Filtrar peça ou malha (ex: PL25, Hood, Door)..." />
+    <div class="parts-list" id="parts-list"></div>
+
+    <div class="section-title">Capô (Peça 06)</div>
+    <div class="preset-grid">
+      <button class="preset-btn active-green" id="btn-hood-vis" onclick="toggleHoodVisible()">Capô: Visível</button>
+      <button class="preset-btn secondary" onclick="toggleHoodOpen()">Abrir/Fechar Capô</button>
+    </div>
+    <div class="slider-group">
+      <div class="slider-label"><span>Capô (Abertura)</span><span class="slider-val" id="val-hood">0°</span></div>
+      <input type="range" id="sld-hood" min="0" max="55" value="0" step="1" />
+    </div>
+
+    <div class="section-title">Pintura Automotiva</div>
+    <div class="color-row">
+      <button class="swatch" title="Moss Green Metallic" style="background:#153620" onclick="setPaintColor(0x153620)"></button>
+      <button class="swatch" title="Flame Red" style="background:#9e1316" onclick="setPaintColor(0x9e1316)"></button>
+      <button class="swatch" title="Gunmetal Pearl" style="background:#334e68" onclick="setPaintColor(0x334e68)"></button>
+      <button class="swatch" title="Deep Amethyst" style="background:#2d1f3d" onclick="setPaintColor(0x2d1f3d)"></button>
+      <button class="swatch" title="Stone White" style="background:#dde1e6" onclick="setPaintColor(0xdde1e6)"></button>
+      <button class="swatch" title="Black Clearcoat" style="background:#111317" onclick="setPaintColor(0x111317)"></button>
+    </div>
+
+    <div class="section-title">Portas &amp; Porta-Malas</div>
+    <div class="slider-group">
+      <div class="slider-label"><span>Porta Diant. Esq. (FL)</span><span class="slider-val" id="val-door_FL">0°</span></div>
+      <input type="range" id="sld-door_FL" min="0" max="70" value="0" step="1" />
+    </div>
+    <div class="slider-group">
+      <div class="slider-label"><span>Porta Diant. Dir. (FR)</span><span class="slider-val" id="val-door_FR">0°</span></div>
+      <input type="range" id="sld-door_FR" min="0" max="70" value="0" step="1" />
+    </div>
+    <div class="slider-group">
+      <div class="slider-label"><span>Porta Tras. Esq. (RL)</span><span class="slider-val" id="val-door_RL">0°</span></div>
+      <input type="range" id="sld-door_RL" min="0" max="70" value="0" step="1" />
+    </div>
+    <div class="slider-group">
+      <div class="slider-label"><span>Porta Tras. Dir. (RR)</span><span class="slider-val" id="val-door_RR">0°</span></div>
+      <input type="range" id="sld-door_RR" min="0" max="70" value="0" step="1" />
+    </div>
+    <div class="slider-group">
+      <div class="slider-label"><span>Porta-Malas (Liftgate)</span><span class="slider-val" id="val-liftgate">0°</span></div>
+      <input type="range" id="sld-liftgate" min="0" max="85" value="0" step="1" />
+    </div>
+
+    <div class="section-title">Vidros Retráteis (4mm)</div>
+    <div class="slider-group">
+      <div class="slider-label"><span>Vidro Diant. Esq.</span><span class="slider-val" id="val-glass_FL">0%</span></div>
+      <input type="range" id="sld-glass_FL" min="0" max="100" value="0" step="1" />
+    </div>
+    <div class="slider-group">
+      <div class="slider-label"><span>Vidro Diant. Dir.</span><span class="slider-val" id="val-glass_FR">0%</span></div>
+      <input type="range" id="sld-glass_FR" min="0" max="100" value="0" step="1" />
+    </div>
+    <div class="slider-group">
+      <div class="slider-label"><span>Vidro Tras. Esq.</span><span class="slider-val" id="val-glass_RL">0%</span></div>
+      <input type="range" id="sld-glass_RL" min="0" max="100" value="0" step="1" />
+    </div>
+    <div class="slider-group">
+      <div class="slider-label"><span>Vidro Tras. Dir.</span><span class="slider-val" id="val-glass_RR">0%</span></div>
+      <input type="range" id="sld-glass_RR" min="0" max="100" value="0" step="1" />
+    </div>
+
+    <div id="status-bar">Carregando <code>cherokee_98.glb</code>...</div>
+    <div id="file-fallback">
+      <label for="file-input">Selecionar cherokee_98.glb local</label>
+      <input type="file" id="file-input" accept=".glb,.gltf" />
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    const container = document.getElementById('canvas-container');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.localClippingEnabled = true;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x161a22);
+    scene.fog = new THREE.Fog(0x161a22, 12, 28);
+
+    // Estúdio HDRI procedural com softboxes reais de estúdio automotivo
+    function buildStudioEnvironment() {
+      const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color(0x141820);
+      const addSoftbox = (w, h, pos, rot, color, intensity) => {
+        const m = new THREE.Mesh(
+          new THREE.PlaneGeometry(w, h),
+          new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(intensity), side: THREE.DoubleSide })
+        );
+        m.position.set(...pos);
+        m.rotation.set(...rot);
+        envScene.add(m);
+      };
+      addSoftbox(4.5, 10, [0, 6, 0], [Math.PI / 2, 0, 0], 0xffffff, 3.2);
+      addSoftbox(14, 1.4, [8, 1.8, 0], [0, -Math.PI / 2, 0], 0xf8fafc, 2.4);
+      addSoftbox(14, 1.4, [-8, 1.8, 0], [0, Math.PI / 2, 0], 0xdbeafe, 1.8);
+      addSoftbox(8, 2.0, [0, 2.5, 8], [0, Math.PI, 0], 0xfff7ed, 2.2);
+      addSoftbox(8, 2.0, [0, 2.5, -8], [0, 0, 0], 0xe0f2fe, 2.0);
+
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envRT = pmrem.fromScene(envScene, 0.035);
+      pmrem.dispose();
+      return envRT.texture;
+    }
+    scene.environment = buildStudioEnvironment();
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.03, 100);
+    camera.position.set(4.3, 1.75, 4.5);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI / 2 - 0.02;
+    controls.target.set(0, 0.78, 0.0);
+    controls.update();
+
+    // Iluminação física de estúdio
+    scene.add(new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 0.62));
+    const keyLight = new THREE.DirectionalLight(0xfffaf0, 2.3);
+    keyLight.position.set(5.5, 7.5, 6.0);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.bias = -0.0004;
+    keyLight.shadow.normalBias = 0.02;
+    const d = 3.5;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = d;
+    keyLight.shadow.camera.bottom = -d;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x93c5fd, 1.15);
+    rimLight.position.set(-5.0, 4.2, -5.2);
+    scene.add(rimLight);
+
+    // Luz suave de cabine para facilitar avaliação do Painel de Instrumentos
+    const cabinLight = new THREE.PointLight(0xf8fafc, 0.85, 3.2);
+    cabinLight.position.set(0.0, 1.32, 0.05);
+    scene.add(cabinLight);
+
+    // Faróis e lanternas
+    const headlightBeams = [];
+    for (const sx of [-0.60, 0.60]) {
+      const sp = new THREE.SpotLight(0xfff4d6, 0, 14, Math.PI / 5, 0.45, 1.2);
+      sp.position.set(sx, 0.80, 2.08);
+      sp.target.position.set(sx * 1.1, 0.35, 9.0);
+      scene.add(sp, sp.target);
+      headlightBeams.push(sp);
+    }
+    const tailGlows = [];
+    for (const sx of [-0.74, 0.74]) {
+      const pl = new THREE.PointLight(0xff1e1e, 0, 3.2);
+      pl.position.set(sx, 0.82, -2.18);
+      scene.add(pl);
+      tailGlows.push(pl);
+    }
+
+    // Piso de estúdio acetinado (não é cortado pelo plano de seção)
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(14, 72),
+      new THREE.MeshStandardMaterial({ color: 0x202530, roughness: 0.52, metalness: 0.08 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // Plano de Corte (Section / Clipping Plane) + Guia Visual
+    const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0.0);
+    const clipState = {
+      enabled: false,
+      axis: 'x',
+      pos: 0.0,
+      flipped: false,
+      showGuide: true,
+    };
+    const CLIP_RANGES = {
+      x: { min: -0.95, max: 0.95, step: 0.01, def: 0.0 },
+      y: { min: 0.00, max: 1.75, step: 0.01, def: 0.95 },
+      z: { min: -2.25, max: 2.25, step: 0.01, def: 0.45 },
+    };
+
+    const clipGuideGroup = new THREE.Group();
+    const clipGuideGeom = new THREE.PlaneGeometry(4.8, 2.6);
+    const clipGuideMesh = new THREE.Mesh(
+      clipGuideGeom,
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.12,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    const clipGuideBorder = new THREE.LineSegments(
+      new THREE.EdgesGeometry(clipGuideGeom),
+      new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 })
+    );
+    clipGuideGroup.add(clipGuideMesh, clipGuideBorder);
+    clipGuideGroup.visible = false;
+    scene.add(clipGuideGroup);
+
+    // Estado do Modo Raio-X
+    const xrayState = {
+      enabled: false,
+      opacity: 0.14,
+      selectedKey: null,
+      selectedLabel: '',
+      selectedMeshes: new Set(),
+      catalog: [],
+    };
+
+    const rig = {
+      modelRoot: null,
+      nodes: {},
+      basePos: {},
+      allMeshes: [],
+      allMaterials: [],
+      paintMaterials: [],
+      lightMaterials: { head: [], amber: [], tail: [] },
+      hoodPivot: null,
+      hoodVisible: true,
+      targets: {},
+      current: {},
+      lightsOn: false,
+      camTargetPos: null,
+      camTargetLook: null,
+    };
+
+    const GLASS_CFG = {
+      glass_FL: { side: +1, maxDrop: 0.48, dx1: -0.150, dx2: -0.030, maxTiltDeg: -11.0 },
+      glass_FR: { side: -1, maxDrop: 0.48, dx1: -0.150, dx2: -0.030, maxTiltDeg: -11.0 },
+      glass_RL: { side: +1, maxDrop: 0.35, dx1: -0.105, dx2: -0.012, maxTiltDeg: -7.5 },
+      glass_RR: { side: -1, maxDrop: 0.35, dx1: -0.105, dx2: -0.012, maxTiltDeg: -7.5 },
+    };
+
+    const HOOD_MOVING_PREFIXES = [
+      'PL06_HoodOuterSkin',
+      'PL06_HoodInnerFrame',
+      'PL06_HoodInsulation',
+      'PL06_HoodSafetyCatch',
+    ];
+
+    function getMeshMaterials(mesh) {
+      if (!mesh || !mesh.material) return [];
+      return Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    }
+
+    function updateClippingPlane() {
+      const sign = clipState.flipped ? 1 : -1;
+      const n = new THREE.Vector3(
+        clipState.axis === 'x' ? sign : 0,
+        clipState.axis === 'y' ? sign : 0,
+        clipState.axis === 'z' ? sign : 0
+      );
+      clipPlane.setFromNormalAndCoplanarPoint(
+        n,
+        new THREE.Vector3(
+          clipState.axis === 'x' ? clipState.pos : 0,
+          clipState.axis === 'y' ? clipState.pos : 0.85,
+          clipState.axis === 'z' ? clipState.pos : 0
+        )
+      );
+
+      // Atualiza plano guia visual
+      clipGuideGroup.visible = clipState.enabled && clipState.showGuide;
+      if (clipState.axis === 'x') {
+        clipGuideGroup.position.set(clipState.pos, 0.90, 0.0);
+        clipGuideGroup.rotation.set(0, Math.PI / 2, 0);
+      } else if (clipState.axis === 'y') {
+        clipGuideGroup.position.set(0.0, clipState.pos, 0.0);
+        clipGuideGroup.rotation.set(Math.PI / 2, 0, 0);
+      } else {
+        clipGuideGroup.position.set(0.0, 0.90, clipState.pos);
+        clipGuideGroup.rotation.set(0, 0, 0);
+      }
+
+      const planes = clipState.enabled ? [clipPlane] : [];
+      for (const m of rig.allMaterials) {
+        m.clippingPlanes = planes;
+        m.clipShadows = clipState.enabled;
+        m.needsUpdate = true;
+      }
+
+      document.getElementById('val-clip-pos').textContent = `${clipState.pos >= 0 ? '+' : ''}${clipState.pos.toFixed(2)} m`;
+      document.getElementById('clip-badge').textContent = clipState.enabled ? `${clipState.axis.toUpperCase()} ${clipState.pos.toFixed(2)}m` : 'OFF';
+      const btnToggle = document.getElementById('btn-clip-toggle');
+      btnToggle.textContent = clipState.enabled ? 'Corte: ON' : 'Corte: OFF';
+      btnToggle.classList.toggle('active-cyan', clipState.enabled);
+      btnToggle.classList.toggle('secondary', !clipState.enabled);
+
+      for (const ax of ['x', 'y', 'z']) {
+        const b = document.getElementById('btn-axis-' + ax);
+        b.classList.toggle('active-cyan', clipState.axis === ax);
+        b.classList.toggle('secondary', clipState.axis !== ax);
+      }
+      document.getElementById('btn-clip-guide').textContent = clipState.showGuide ? 'Guia: ON' : 'Guia: OFF';
+    }
+
+    function buildPartsCatalog() {
+      const entries = [];
+      const addGroup = (key, label, predicate) => {
+        const meshes = rig.allMeshes.filter(predicate);
+        if (meshes.length > 0) entries.push({ key, label, meshes, isGroup: true });
+      };
+
+      addGroup('group:P25_ALL', 'Painel de Instrumentos Completo (P25)', (m) => m.name.startsWith('PL25_'));
+      addGroup('group:P25_CLUSTER', 'Cluster 6-Gauge + Bezel (P25)', (m) => m.name.startsWith('PL25_Cluster'));
+      addGroup('group:P25_CENTER', 'Moldura Central + Rádio + HVAC (P25)', (m) =>
+        m.name.startsWith('PL25_Center') ||
+        m.name.startsWith('PL25_Radio') ||
+        m.name.startsWith('PL25_HVAC') ||
+        m.name.startsWith('PL25_SwitchBank')
+      );
+      addGroup('group:P25_PASS', 'Lado Passageiro: Airbag + Porta-Luvas (P25)', (m) =>
+        m.name.startsWith('PL25_PassengerAirbag') ||
+        m.name.startsWith('PL25_GloveBox') ||
+        m.name.startsWith('PL25_LowerDash_Passenger')
+      );
+      addGroup('group:P06_HOOD', 'Capô Completo (P06)', (m) => m.name.startsWith('PL06_Hood'));
+
+      // Grupos automáticos por prefixo PL##
+      const byPL = new Map();
+      for (const m of rig.allMeshes) {
+        const match = m.name.match(/^(PL\d{2})_/);
+        if (match) {
+          const code = match[1];
+          if (!byPL.has(code)) byPL.set(code, []);
+          byPL.get(code).push(m);
+        }
+      }
+      const plLabels = {
+        PL01: 'Grade Frontal 7-Slot (P01)',
+        PL02: 'Painel Frontal / Header (P02)',
+        PL03: 'Molduras de Faróis (P03)',
+        PL04: 'Faróis e Lanternas Dianteiras (P04)',
+        PL05: 'Para-choque Dianteiro (P05)',
+        PL07: 'Churrasqueira / Cowl (P07)',
+        PL08: 'Para-lamas Dianteiros (P08)',
+        PL09: 'Alargadores / Flares (P09)',
+        PL10: 'Portas Dianteiras (P10)',
+        PL11: 'Portas Traseiras (P11)',
+        PL12: 'Maçanetas Externas (P12)',
+        PL13: 'Retrovisores Externos (P13)',
+        PL14: 'Frisos e Calhas (P14)',
+        PL16: 'Laterais Traseiras (P16)',
+        PL17: 'Teto e Rack (P17)',
+        PL18: 'Tampa Traseira / Liftgate (P18)',
+        PL19: 'Lanternas Traseiras (P19)',
+        PL20: 'Para-choque Traseiro (P20)',
+        PL22: 'Emblemas Externos (P22)',
+        PL23: 'Rodas e Pneus (P23)',
+      };
+      for (const code of Array.from(byPL.keys()).sort()) {
+        if (code === 'PL06' || code === 'PL25') continue;
+        const label = plLabels[code] || `Conjunto ${code}`;
+        entries.push({ key: `group:${code}`, label, meshes: byPL.get(code), isGroup: true });
+      }
+
+      // Malhas individuais (ordenadas com PL25 e PL06 primeiro)
+      const sortedMeshes = [...rig.allMeshes].sort((a, b) => {
+        const prio = (n) => (n.startsWith('PL25_') ? 0 : n.startsWith('PL06_') ? 1 : 2);
+        const pa = prio(a.name), pb = prio(b.name);
+        return pa !== pb ? pa - pb : a.name.localeCompare(b.name);
+      });
+      for (const m of sortedMeshes) {
+        entries.push({ key: `mesh:${m.uuid}`, label: m.name || '(Sem nome)', meshes: [m], isGroup: false });
+      }
+      xrayState.catalog = entries;
+      renderPartsList();
+    }
+
+    function renderPartsList() {
+      const listEl = document.getElementById('parts-list');
+      const q = (document.getElementById('xray-search').value || '').trim().toLowerCase();
+      listEl.innerHTML = '';
+      const filtered = xrayState.catalog.filter((e) => !q || e.label.toLowerCase().includes(q));
+      const frag = document.createDocumentFragment();
+      for (const item of filtered.slice(0, 120)) {
+        const div = document.createElement('div');
+        div.className = 'part-item' + (xrayState.selectedKey === item.key ? ' selected' : '');
+        const spanName = document.createElement('span');
+        spanName.textContent = item.label;
+        const spanCnt = document.createElement('span');
+        spanCnt.className = 'part-count';
+        spanCnt.textContent = item.isGroup ? `${item.meshes.length}p` : '1m';
+        div.appendChild(spanName);
+        div.appendChild(spanCnt);
+        div.onclick = () => selectXRayEntry(item);
+        frag.appendChild(div);
+      }
+      listEl.appendChild(frag);
+    }
+
+    function applyXRayVisuals() {
+      const hasSel = xrayState.selectedMeshes.size > 0;
+      const active = xrayState.enabled && hasSel;
+
+      for (const mesh of rig.allMeshes) {
+        const mats = getMeshMaterials(mesh);
+        const origList = mesh.userData.origMats || [];
+        const isSelected = xrayState.selectedMeshes.has(mesh);
+
+        mats.forEach((mat, idx) => {
+          const orig = origList[idx];
+          if (!orig) return;
+          if (!active) {
+            mat.transparent = orig.transparent;
+            mat.opacity = orig.opacity;
+            mat.depthWrite = orig.depthWrite;
+            if (mat.emissive && orig.emissiveHex !== null) {
+              mat.emissive.setHex(orig.emissiveHex);
+              mat.emissiveIntensity = orig.emissiveIntensity;
+            }
+          } else if (isSelected) {
+            mat.transparent = orig.transparent;
+            mat.opacity = orig.opacity;
+            mat.depthWrite = orig.depthWrite;
+            if (mat.emissive && orig.emissiveHex !== null) {
+              mat.emissive.setHex(orig.emissiveHex);
+              mat.emissiveIntensity = orig.emissiveIntensity;
+            }
+          } else {
+            mat.transparent = true;
+            mat.opacity = Math.min(orig.opacity, xrayState.opacity);
+            mat.depthWrite = false;
+            if (mat.emissive && orig.emissiveHex !== null) {
+              mat.emissive.setHex(orig.emissiveHex);
+              mat.emissiveIntensity = orig.emissiveIntensity * 0.2;
+            }
+          }
+          mat.needsUpdate = true;
+        });
+      }
+
+      container.classList.toggle('xray-cursor', xrayState.enabled);
+      document.getElementById('xray-badge').textContent = xrayState.enabled ? (hasSel ? 'ATIVO' : 'AGUARD.') : 'OFF';
+      const btn = document.getElementById('btn-xray-toggle');
+      btn.textContent = xrayState.enabled ? 'Raio-X: ON' : 'Raio-X: OFF';
+      btn.classList.toggle('active-purple', xrayState.enabled);
+      btn.classList.toggle('secondary', !xrayState.enabled);
+
+      const statusEl = document.getElementById('xray-status');
+      if (!xrayState.enabled) {
+        statusEl.textContent = 'Ative o Raio-X e clique em uma peça no 3D ou selecione abaixo para ver seu posicionamento.';
+      } else if (!hasSel) {
+        statusEl.textContent = 'Raio-X ligado: clique em qualquer peça no 3D (ou escolha abaixo) para deixar o resto semitransparente.';
+      } else {
+        statusEl.textContent = `Isolada: ${xrayState.selectedLabel} (${xrayState.selectedMeshes.size} malha${xrayState.selectedMeshes.size > 1 ? 's' : ''}). Resto em ${Math.round(xrayState.opacity * 100)}%.`;
+      }
+      renderPartsList();
+    }
+
+    function selectXRayEntry(entry) {
+      if (!entry) return;
+      xrayState.enabled = true;
+      xrayState.selectedKey = entry.key;
+      xrayState.selectedLabel = entry.label;
+      xrayState.selectedMeshes = new Set(entry.meshes);
+      applyXRayVisuals();
+    }
+
+    function bindModel(gltf) {
+      if (rig.modelRoot) {
+        scene.remove(rig.modelRoot);
+        rig.modelRoot = null;
+      }
+      rig.nodes = {};
+      rig.basePos = {};
+      rig.allMeshes = [];
+      rig.allMaterials = [];
+      rig.paintMaterials = [];
+      rig.lightMaterials = { head: [], amber: [], tail: [] };
+      rig.hoodPivot = null;
+
+      const root = gltf.scene;
+      rig.modelRoot = root;
+
+      root.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          obj.visible = true;
+
+          // Clona material por malha para que o Modo Raio-X altere opacidade de cada peça sem vazar para outras
+          if (obj.material) {
+            const srcMats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            const clonedMats = srcMats.map((srcMat) => {
+              const mname = srcMat.name || '';
+              let mat;
+              if (mname.includes('MossGreen') || mname.includes('FlameRed') || mname.includes('Paint')) {
+                mat = new THREE.MeshPhysicalMaterial({
+                  color: srcMat.color ? srcMat.color.clone() : new THREE.Color(0x153620),
+                  metalness: 0.48,
+                  roughness: 0.20,
+                  clearcoat: 0.95,
+                  clearcoatRoughness: 0.05,
+                  side: THREE.DoubleSide,
+                });
+                mat.name = mname;
+                rig.paintMaterials.push(mat);
+              } else {
+                mat = srcMat.clone();
+                if (obj.name && obj.name.startsWith('PL06_Hood')) {
+                  mat.side = THREE.DoubleSide;
+                }
+              }
+              if (mname.includes('Headlight_Bulb') || mname.includes('SealedBeam')) rig.lightMaterials.head.push(mat);
+              if (mname.includes('Amber')) rig.lightMaterials.amber.push(mat);
+              if (mname.includes('Taillight_Red')) rig.lightMaterials.tail.push(mat);
+              if (mat.transparent) {
+                mat.depthWrite = false;
+                mat.side = THREE.DoubleSide;
+              }
+              rig.allMaterials.push(mat);
+              return mat;
+            });
+
+            obj.material = Array.isArray(obj.material) ? clonedMats : clonedMats[0];
+            obj.userData.origMats = clonedMats.map((m) => ({
+              transparent: !!m.transparent,
+              opacity: typeof m.opacity === 'number' ? m.opacity : 1.0,
+              depthWrite: m.depthWrite !== false,
+              emissiveHex: m.emissive ? m.emissive.getHex() : null,
+              emissiveIntensity: typeof m.emissiveIntensity === 'number' ? m.emissiveIntensity : 0,
+            }));
+          }
+          rig.allMeshes.push(obj);
+        }
+        if (obj.name) {
+          rig.nodes[obj.name] = obj;
+          rig.basePos[obj.name] = obj.position.clone();
+        }
+      });
+
+      scene.add(root);
+      root.updateMatrixWorld(true);
+
+      // Cria pivô articulado do Capô (Peça 06) nas dobradiças traseiras (0, 1.005, 1.0615) e garante visibilidade 100%
+      const hoodPivot = new THREE.Group();
+      hoodPivot.name = 'hood_pivot_P06';
+      hoodPivot.position.set(0.0, 1.005, 1.0615);
+      root.add(hoodPivot);
+      hoodPivot.updateMatrixWorld(true);
+
+      const hoodMoving = rig.allMeshes.filter((m) =>
+        HOOD_MOVING_PREFIXES.some((p) => m.name && m.name.startsWith(p))
+      );
+      for (const hm of hoodMoving) {
+        hoodPivot.attach(hm);
+        hm.visible = true;
+      }
+      hoodPivot.visible = rig.hoodVisible;
+      rig.hoodPivot = hoodPivot;
+      rig.nodes['hood'] = hoodPivot;
+
+      const expected = ['door_FL', 'door_FR', 'door_RL', 'door_RR', 'liftgate', 'glass_FL', 'glass_FR', 'glass_RL', 'glass_RR'];
+      const found = expected.filter((n) => !!rig.nodes[n]);
+      ALL_IDS.forEach((id) => applyKinematicValue(id, rig.current[id] ?? 0));
+
+      buildPartsCatalog();
+      updateClippingPlane();
+      applyXRayVisuals();
+
+      const p25Count = rig.allMeshes.filter((m) => m.name.startsWith('PL25_')).length;
+      document.getElementById('status-bar').innerHTML =
+        `Modelo pronto (${found.length}/${expected.length} nós, Capô: ${hoodMoving.length} malhas visíveis, Painel P25: ${p25Count} malhas).`;
+    }
+
+    function applyKinematicValue(id, num) {
+      if (id === 'hood') {
+        if (rig.hoodPivot) {
+          rig.hoodPivot.rotation.x = -THREE.MathUtils.degToRad(num);
+        }
+        return;
+      }
+      if (id.startsWith('door_') || id === 'liftgate') {
+        const node = rig.nodes[id];
+        if (!node) return;
+        const rad = THREE.MathUtils.degToRad(num);
+        if (id === 'liftgate') node.rotation.x = rad;
+        else if (id === 'door_FL' || id === 'door_RL') node.rotation.y = -rad;
+        else node.rotation.y = rad;
+      } else if (id.startsWith('glass_')) {
+        const node = rig.nodes[id];
+        const base = rig.basePos[id];
+        const cfg = GLASS_CFG[id];
+        if (!node || !base || !cfg) return;
+        const pct = num / 100.0;
+        const dx = cfg.side * (cfg.dx1 * pct + cfg.dx2 * pct * pct);
+        node.rotation.z = THREE.MathUtils.degToRad(cfg.side * cfg.maxTiltDeg * pct);
+        node.position.set(base.x + dx, base.y - pct * cfg.maxDrop, base.z);
+      }
+    }
+
+    function updateControl(id, value) {
+      const num = Number(value);
+      rig.targets[id] = num;
+      if (rig.current[id] === undefined) rig.current[id] = 0;
+      const sld = document.getElementById('sld-' + id);
+      if (sld) sld.value = num;
+      const valEl = document.getElementById('val-' + id);
+      if (valEl) valEl.textContent = id.startsWith('glass_') ? `${num}%` : `${num}°`;
+    }
+
+    const ALL_IDS = ['hood', 'door_FL', 'door_FR', 'door_RL', 'door_RR', 'liftgate', 'glass_FL', 'glass_FR', 'glass_RL', 'glass_RR'];
+    for (const id of ALL_IDS) {
+      const el = document.getElementById('sld-' + id);
+      if (el) el.addEventListener('input', (e) => updateControl(id, e.target.value));
+    }
+
+    // Eventos da Ferramenta de Corte
+    document.getElementById('sld-clip-pos').addEventListener('input', (e) => {
+      clipState.pos = Number(e.target.value);
+      if (!clipState.enabled) clipState.enabled = true;
+      updateClippingPlane();
+    });
+
+    window.toggleClipping = function () {
+      clipState.enabled = !clipState.enabled;
+      updateClippingPlane();
+    };
+    window.flipClipping = function () {
+      clipState.flipped = !clipState.flipped;
+      if (!clipState.enabled) clipState.enabled = true;
+      updateClippingPlane();
+    };
+    window.setClipAxis = function (ax) {
+      clipState.axis = ax;
+      const r = CLIP_RANGES[ax];
+      const sld = document.getElementById('sld-clip-pos');
+      sld.min = r.min;
+      sld.max = r.max;
+      sld.step = r.step;
+      clipState.pos = r.def;
+      sld.value = r.def;
+      if (!clipState.enabled) clipState.enabled = true;
+      updateClippingPlane();
+    };
+    window.toggleClipGuide = function () {
+      clipState.showGuide = !clipState.showGuide;
+      updateClippingPlane();
+    };
+    window.resetClipping = function () {
+      clipState.enabled = false;
+      clipState.flipped = false;
+      clipState.axis = 'x';
+      const r = CLIP_RANGES.x;
+      const sld = document.getElementById('sld-clip-pos');
+      sld.min = r.min;
+      sld.max = r.max;
+      sld.value = r.def;
+      clipState.pos = r.def;
+      updateClippingPlane();
+    };
+
+    // Eventos do Modo Raio-X
+    document.getElementById('sld-xray-op').addEventListener('input', (e) => {
+      const pct = Number(e.target.value);
+      xrayState.opacity = pct / 100.0;
+      document.getElementById('val-xray-op').textContent = `${pct}%`;
+      applyXRayVisuals();
+    });
+    document.getElementById('xray-search').addEventListener('input', () => renderPartsList());
+
+    window.toggleXRay = function () {
+      xrayState.enabled = !xrayState.enabled;
+      applyXRayVisuals();
+    };
+    window.clearXRaySelection = function () {
+      xrayState.selectedKey = null;
+      xrayState.selectedLabel = '';
+      xrayState.selectedMeshes.clear();
+      applyXRayVisuals();
+    };
+    window.selectXRayGroup = function (key) {
+      const entry = xrayState.catalog.find((e) => e.key === key);
+      if (entry) selectXRayEntry(entry);
+    };
+
+    // Eventos do Capô
+    window.toggleHoodVisible = function () {
+      rig.hoodVisible = !rig.hoodVisible;
+      if (rig.hoodPivot) rig.hoodPivot.visible = rig.hoodVisible;
+      const btn = document.getElementById('btn-hood-vis');
+      btn.textContent = rig.hoodVisible ? 'Capô: Visível' : 'Capô: Oculto';
+      btn.classList.toggle('active-green', rig.hoodVisible);
+      btn.classList.toggle('secondary', !rig.hoodVisible);
+    };
+    window.toggleHoodOpen = function () {
+      const curT = rig.targets.hood ?? 0;
+      updateControl('hood', curT > 10 ? 0 : 48);
+    };
+
+    window.applyPreset = function (preset) {
+      const values = {
+        open_all: { hood: 48, door_FL: 65, door_FR: 65, door_RL: 65, door_RR: 65, liftgate: 82, glass_FL: 75, glass_FR: 75, glass_RL: 75, glass_RR: 75 },
+        close_all: { hood: 0, door_FL: 0, door_FR: 0, door_RL: 0, door_RR: 0, liftgate: 0, glass_FL: 0, glass_FR: 0, glass_RL: 0, glass_RR: 0 },
+        windows_down: { glass_FL: 95, glass_FR: 95, glass_RL: 95, glass_RR: 95 },
+      }[preset];
+      if (!values) return;
+      for (const [id, val] of Object.entries(values)) updateControl(id, val);
+    };
+
+    window.toggleLights = function () {
+      rig.lightsOn = !rig.lightsOn;
+      const btn = document.getElementById('btn-lights');
+      btn.textContent = rig.lightsOn ? 'Faróis: ON' : 'Faróis: OFF';
+      btn.classList.toggle('lights-on', rig.lightsOn);
+      for (const sp of headlightBeams) sp.intensity = rig.lightsOn ? 18 : 0;
+      for (const pl of tailGlows) pl.intensity = rig.lightsOn ? 3.5 : 0;
+      for (const m of rig.lightMaterials.head) {
+        if (m.emissive) { m.emissive.setHex(rig.lightsOn ? 0xfff2cc : 0x000000); m.emissiveIntensity = rig.lightsOn ? 2.5 : 0; }
+      }
+      for (const m of rig.lightMaterials.amber) {
+        if (m.emissive) { m.emissive.setHex(rig.lightsOn ? 0xff7b00 : 0x000000); m.emissiveIntensity = rig.lightsOn ? 1.4 : 0; }
+      }
+      for (const m of rig.lightMaterials.tail) {
+        if (m.emissive) { m.emissive.setHex(rig.lightsOn ? 0xdc2626 : 0x000000); m.emissiveIntensity = rig.lightsOn ? 2.0 : 0; }
+      }
+    };
+
+    window.setPaintColor = function (hex) {
+      for (const m of rig.paintMaterials) m.color.setHex(hex);
+    };
+
+    window.setCameraPreset = function (name) {
+      const presets = {
+        front34:   { pos: [4.3, 1.75, 4.5], target: [0, 0.78, 0.0] },
+        rear34:    { pos: [-4.2, 1.80, -4.5], target: [0, 0.80, -0.15] },
+        side:      { pos: [5.8, 1.05, 0.0], target: [0, 0.78, 0.0] },
+        dashboard: { pos: [0.05, 1.08, -0.35], target: [0.05, 0.85, 0.65] },
+        interior:  { pos: [0.32, 1.24, -0.35], target: [0.22, 0.90, 0.95] },
+        top:       { pos: [0.01, 6.4, 0.01], target: [0, 0.8, 0.0] },
+      };
+      const p = presets[name];
+      if (!p) return;
+      rig.camTargetPos = new THREE.Vector3(...p.pos);
+      rig.camTargetLook = new THREE.Vector3(...p.target);
+    };
+
+    // Raycasting: Raio-X (seleciona peça 3D, respeitando plano de corte) ou Cinemática (abre portas/capô/tampa)
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downPt = null;
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      downPt = { x: e.clientX, y: e.clientY };
+      rig.camTargetPos = null;
+    });
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (!downPt || Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y) > 5) return;
+      if (!rig.modelRoot) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const rawHits = raycaster.intersectObjects(rig.allMeshes, false);
+      const hits = rawHits.filter((h) => {
+        if (!h.object.visible) return false;
+        if (clipState.enabled && clipPlane.distanceToPoint(h.point) < -0.002) return false;
+        return true;
+      });
+      if (hits.length === 0) return;
+
+      if (xrayState.enabled) {
+        const hitMesh = hits[0].object;
+        // Shift+clique seleciona malha individual; clique normal seleciona grupo lógico se existir (ex: PL25 / PL06) ou a malha
+        if (!e.shiftKey && hitMesh.name) {
+          if (hitMesh.name.startsWith('PL25_')) {
+            selectXRayGroup('group:P25_ALL');
+            return;
+          }
+          if (hitMesh.name.startsWith('PL06_Hood')) {
+            selectXRayGroup('group:P06_HOOD');
+            return;
+          }
+        }
+        const entry = xrayState.catalog.find((c) => c.key === `mesh:${hitMesh.uuid}`);
+        if (entry) {
+          selectXRayEntry(entry);
+        } else {
+          xrayState.selectedKey = `mesh:${hitMesh.uuid}`;
+          xrayState.selectedLabel = hitMesh.name || 'Peça selecionada';
+          xrayState.selectedMeshes = new Set([hitMesh]);
+          applyXRayVisuals();
+        }
+        return;
+      }
+
+      for (const h of hits) {
+        let cur = h.object;
+        while (cur) {
+          if (cur.name === 'hood_pivot_P06') {
+            toggleHoodOpen();
+            return;
+          }
+          if (['door_FL', 'door_FR', 'door_RL', 'door_RR', 'liftgate'].includes(cur.name)) {
+            const maxA = cur.name === 'liftgate' ? 82 : 65;
+            const curT = rig.targets[cur.name] ?? 0;
+            updateControl(cur.name, curT > 10 ? 0 : maxA);
+            return;
+          }
+          cur = cur.parent;
+        }
+      }
+    });
+
+    const loader = new GLTFLoader();
+    function loadFromArrayBuffer(buf) {
+      loader.parse(buf, '', (gltf) => bindModel(gltf), (err) => {
+        document.getElementById('status-bar').textContent = 'Erro ao ler arquivo .glb: ' + err;
+      });
+    }
+
+    loader.load(
+      './cherokee_98.glb',
+      (gltf) => bindModel(gltf),
+      undefined,
+      () => {
+        document.getElementById('status-bar').textContent = 'Selecione ou arraste cherokee_98.glb localmente:';
+        document.getElementById('file-fallback').style.display = 'block';
+      }
+    );
+
+    document.getElementById('file-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => loadFromArrayBuffer(ev.target.result);
+      reader.readAsArrayBuffer(file);
+    });
+
+    // Drag-and-drop de arquivo .glb
+    const dropOverlay = document.getElementById('drop-overlay');
+    window.addEventListener('dragover', (e) => { e.preventDefault(); dropOverlay.classList.add('active'); });
+    window.addEventListener('dragleave', (e) => { if (e.target === document.documentElement) dropOverlay.classList.remove('active'); });
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropOverlay.classList.remove('active');
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => loadFromArrayBuffer(ev.target.result);
+      reader.readAsArrayBuffer(file);
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      for (const id of Object.keys(rig.targets)) {
+        const cur = rig.current[id] ?? 0;
+        const tgt = rig.targets[id];
+        const next = Math.abs(tgt - cur) < 0.05 ? tgt : cur + (tgt - cur) * 0.14;
+        rig.current[id] = next;
+        applyKinematicValue(id, next);
+      }
+      if (rig.camTargetPos && rig.camTargetLook) {
+        camera.position.lerp(rig.camTargetPos, 0.10);
+        controls.target.lerp(rig.camTargetLook, 0.10);
+        if (camera.position.distanceTo(rig.camTargetPos) < 0.02) {
+          rig.camTargetPos = null;
+          rig.camTargetLook = null;
+        }
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
